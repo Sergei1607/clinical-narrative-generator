@@ -6,6 +6,7 @@ clinical trial data (CDISC SDTM AE + DM domains, synthetic pilot data) and
 uses a single Claude API call to draft a safety-narrative write-up for a
 selected adverse event — the kind a safety reviewer writes by hand.
 
+
 ## Stack
 - Frontend: React + Vite + TypeScript + Tailwind CSS. Deployed on Vercel (free).
 - Backend: FastAPI (Python). Deployed on Render (free tier — 15-min spin-down,
