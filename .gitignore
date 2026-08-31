@@ -9,6 +9,10 @@ venv/
 __pycache__/
 *.py[cod]
 
+# Raw source data — re-downloadable via backend/scripts/convert_sdtm.py.
+# The converted backend/data/*.csv files ARE committed.
+backend/data/raw/
+
 # Environment
 .env
 .env.*
