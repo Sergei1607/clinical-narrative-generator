@@ -49,6 +49,46 @@ def _parse_seq(raw: str) -> str:
         return raw
 
 
+def derive_seriousness(ae) -> tuple[bool, list[str]]:
+    """Compute (is_serious, [criteria met]) for one AE row.
+
+    The single source of truth for seriousness — both /events and
+    /narrative/{event_id} call this so they can never disagree. Derived only
+    from the individual seriousness-criteria flags plus a fatal outcome;
+    the AESER summary flag is deliberately ignored (it is unreliable in this
+    dataset).
+    """
+    matched = [
+        reason
+        for flag, reason in SERIOUS_CRITERIA.items()
+        if _clean(ae.get(flag)) == "Y"
+    ]
+    if _clean(ae.get("AEOUT")) == "FATAL" and "results in death" not in matched:
+        matched.append("results in death")
+    return bool(matched), matched
+
+
+def list_events() -> list[dict]:
+    """Return a compact summary row for every AE record (for the list view)."""
+    events = []
+    for _, ae in ae_df.iterrows():
+        is_serious, _criteria = derive_seriousness(ae)
+        events.append(
+            {
+                "event_id": f"{ae['USUBJID']}_{_parse_seq(ae['AESEQ'])}",
+                "usubjid": _clean(ae["USUBJID"]),
+                "aeseq": int(float(ae["AESEQ"])),
+                "term": _clean(ae["AEDECOD"]),
+                "body_system": _clean(ae["AEBODSYS"]),
+                "severity": _clean(ae["AESEV"]),
+                "is_serious": is_serious,
+                "outcome": _clean(ae["AEOUT"]),
+                "onset_date": _clean(ae["AESTDTC"]),
+            }
+        )
+    return events
+
+
 def get_event(event_id: str) -> dict:
     """Return a flat dict of the facts needed to draft a narrative for one event.
 
@@ -76,14 +116,7 @@ def get_event(event_id: str) -> dict:
         raise EventNotFoundError(f"No demographics record for subject '{usubjid}'")
     dm = dm_matches.iloc[0]
 
-    outcome = _clean(ae["AEOUT"])
-    matched = [
-        reason
-        for flag, reason in SERIOUS_CRITERIA.items()
-        if _clean(ae.get(flag)) == "Y"
-    ]
-    if outcome == "FATAL" and "results in death" not in matched:
-        matched.append("results in death")
+    is_serious, matched = derive_seriousness(ae)
 
     age = _clean(dm["AGE"])
     study_day = _clean(ae["AESTDY"])
@@ -101,10 +134,10 @@ def get_event(event_id: str) -> dict:
         "AESTDTC": _clean(ae["AESTDTC"]),
         "AESTDY": int(float(study_day)) if study_day is not None else None,
         "AEREL": _clean(ae["AEREL"]),
-        "AEOUT": outcome,
+        "AEOUT": _clean(ae["AEOUT"]),
         "AEENDTC": _clean(ae["AEENDTC"]),
-        # Computed
-        "is_serious": bool(matched),
+        # Computed (see derive_seriousness — shared with /events)
+        "is_serious": is_serious,
         "serious_criteria": matched,
         # AEACN is entirely empty in this dataset - do not read it.
         "action_taken": None,
