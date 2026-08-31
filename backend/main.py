@@ -1,8 +1,21 @@
+import os
+
+from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.data import EventNotFoundError, get_event, list_events
 from app.narrative import generate_narrative
+
+load_dotenv()
+
+# Comma-separated list of origins allowed to call this API (e.g. the deployed
+# frontend URL on Render). Defaults to the local Vite dev server.
+ALLOWED_ORIGINS = [
+    origin.strip()
+    for origin in os.environ.get("ALLOWED_ORIGINS", "http://localhost:5173").split(",")
+    if origin.strip()
+]
 
 # event_id -> generated narrative text. Populated on first request for an event
 # and reused until an explicit ?regenerate=true. Fine as a plain dict: the data
@@ -11,10 +24,9 @@ _narrative_cache: dict[str, str] = {}
 
 app = FastAPI(title="Clinical Narrative Generator API")
 
-# Allow the Vite dev server to call this API during local development.
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173"],
+    allow_origins=ALLOWED_ORIGINS,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
